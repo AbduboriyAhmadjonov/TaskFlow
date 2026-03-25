@@ -15,8 +15,6 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       context.getClass(),
     ]);
 
-    console.log('isPublic:', isPublic); // 👈 ADD THIS
-
     if (isPublic) {
       return true;
     }
