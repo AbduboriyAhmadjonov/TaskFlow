@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AxiosError } from "axios";
 import { useNavigate } from "react-router-dom";
 import { DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors, closestCenter } from "@dnd-kit/core";
@@ -86,6 +86,28 @@ const Dashboard = () => {
 
   const activeBoard = boards.find((board) => board._id === activeBoardId) ?? null;
 
+  /**
+   * Which board the view is meant to be showing. Task loads are async, so a
+   * slow response for a board the user has already navigated away from would
+   * otherwise overwrite the board they are looking at now.
+   */
+  const intendedBoardId = useRef("");
+
+  const loadTasksFor = useCallback(async (boardId: string) => {
+    intendedBoardId.current = boardId;
+
+    try {
+      const loaded = await fetchAllTasks(boardId);
+      if (intendedBoardId.current !== boardId) return; // superseded
+      setTasks(loaded);
+      setError("");
+    } catch (loadError) {
+      if (intendedBoardId.current !== boardId) return;
+      setTasks([]);
+      setError(getErrorMessage(loadError, "Unable to load that board."));
+    }
+  }, []);
+
   useEffect(() => {
     const initializeDashboard = async () => {
       const token = localStorage.getItem("token");
@@ -111,7 +133,7 @@ const Dashboard = () => {
 
         setBoards(available);
         setActiveBoardId(available[0]._id);
-        setTasks(await fetchAllTasks(available[0]._id));
+        await loadTasksFor(available[0]._id);
       } catch (dashboardError) {
         setError(getErrorMessage(dashboardError, "Unable to load your boards."));
       } finally {
@@ -120,7 +142,7 @@ const Dashboard = () => {
     };
 
     void initializeDashboard();
-  }, [navigate]);
+  }, [navigate, loadTasksFor]);
 
   const selectBoard = useCallback(
     async (boardId: string) => {
@@ -128,23 +150,19 @@ const Dashboard = () => {
 
       setActiveBoardId(boardId);
       setSwitchingBoard(true);
-      try {
-        setError("");
-        setTasks(await fetchAllTasks(boardId));
-      } catch (selectError) {
-        setTasks([]);
-        setError(getErrorMessage(selectError, "Unable to load that board."));
-      } finally {
-        setSwitchingBoard(false);
-      }
+      await loadTasksFor(boardId);
+      // Only the most recent selection clears the indicator.
+      if (intendedBoardId.current === boardId) setSwitchingBoard(false);
     },
-    [activeBoardId],
+    [activeBoardId, loadTasksFor],
   );
 
   const createBoard = async (title: string) => {
     const { data } = await api.post<Board>("/boards", { title });
     setBoards((current) => [...current, data]);
     setActiveBoardId(data._id);
+    // Claim the slot so an in-flight load for the previous board is discarded.
+    intendedBoardId.current = data._id;
     setTasks([]);
     toast.success("Board created");
   };
@@ -159,7 +177,7 @@ const Dashboard = () => {
 
       if (board._id === activeBoardId && remaining.length > 0) {
         setActiveBoardId(remaining[0]._id);
-        setTasks(await fetchAllTasks(remaining[0]._id));
+        await loadTasksFor(remaining[0]._id);
       }
     } catch (deleteError) {
       toast.error(getErrorMessage(deleteError, "Could not delete that board."));
