@@ -1,0 +1,5 @@
+# Local tooling
+.claude/
+
+# OS
+.DS_Store
