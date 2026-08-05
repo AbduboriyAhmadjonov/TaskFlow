@@ -69,6 +69,14 @@
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.20.0"
   },
+  "comments": {
+    "overrides": "@nestjs/swagger pins js-yaml 5.2.1, which carries GHSA-pm4m-ph32-ghv5. 5.2.3 is the patched release in the same minor."
+  },
+  "overrides": {
+    "@nestjs/swagger": {
+      "js-yaml": "^5.2.3"
+    }
+  },
   "jest": {
     "moduleFileExtensions": [
       "js",
