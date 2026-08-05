@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { AxiosError } from "axios";
 import { api } from "../api/axios";
 import { Link, useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 
 export default function Register() {
   const [email, setEmail] = useState("");
@@ -22,9 +24,10 @@ export default function Register() {
 
       await api.post("/auth/register", { email, password });
 
-      navigate("/");
-    } catch (err: any) {
-      if (err.response?.status === 400) {
+      toast.success("Account created! Please log in.");
+      navigate("/login");
+    } catch (err: unknown) {
+      if (err instanceof AxiosError && err.response?.status === 400) {
         setError("User already exists");
       } else {
         setError("Something went wrong");
@@ -34,25 +37,33 @@ export default function Register() {
     }
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !loading) handleRegister();
+  };
+
   return (
-    <div className="h-screen flex items-center justify-center bg-linear-to-br from-blue-700 to-blue-900">
-      <div className="w-96 p-6 bg-white/10 backdrop-blur-md rounded-xl shadow-lg space-y-4">
-        <h1 className="text-3xl text-white text-center font-semibold">
+    <div className="flex h-screen items-center justify-center bg-linear-to-br from-blue-700 to-blue-900 dark:from-slate-900 dark:to-slate-800">
+      <div
+        className="w-96 space-y-4 rounded-xl bg-white/10 p-6 shadow-lg backdrop-blur-md"
+        onKeyDown={handleKeyDown}
+      >
+        <h1 className="text-center text-3xl font-semibold text-white">
           Register
         </h1>
 
         {error && (
-          <p className="text-red-400 text-sm text-center">{error}</p>
+          <p className="text-center text-sm text-red-400">{error}</p>
         )}
 
         <input
-          className="w-full p-3 rounded-lg bg-white/10 text-white placeholder-gray-300 outline-none border border-white/20"
+          className="w-full rounded-lg border border-white/20 bg-white/10 p-3 text-white placeholder-gray-300 outline-none focus:border-white"
           placeholder="Email"
+          type="email"
           onChange={(e) => setEmail(e.target.value)}
         />
 
         <input
-          className="w-full p-3 rounded-lg bg-white/10 text-white placeholder-gray-300 outline-none border border-white/20"
+          className="w-full rounded-lg border border-white/20 bg-white/10 p-3 text-white placeholder-gray-300 outline-none focus:border-white"
           type="password"
           placeholder="Password"
           onChange={(e) => setPassword(e.target.value)}
@@ -60,15 +71,15 @@ export default function Register() {
 
         <button
           disabled={loading}
-          className="w-full bg-white text-blue-700 py-2 rounded-lg font-semibold hover:bg-gray-200 transition disabled:opacity-50"
+          className="w-full rounded-lg bg-white py-2 font-semibold text-blue-700 transition hover:bg-gray-200 disabled:opacity-50"
           onClick={handleRegister}
         >
           {loading ? "Creating..." : "Register"}
         </button>
 
-        <p className="text-sm text-center text-gray-300">
+        <p className="text-center text-sm text-gray-300">
           Already have an account?{" "}
-          <Link to="/" className="text-white underline">
+          <Link to="/login" className="text-white underline">
             Login
           </Link>
         </p>
