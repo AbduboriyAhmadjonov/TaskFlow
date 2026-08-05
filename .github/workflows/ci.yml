@@ -8,7 +8,7 @@ on:
 
 jobs:
   backend:
-    name: Backend Lint & Test
+    name: Backend Lint, Test & E2E
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -24,8 +24,10 @@ jobs:
           cache-dependency-path: backend/package-lock.json
 
       - run: npm ci
-      - run: npm run lint
+      # --fix would rewrite files instead of failing the build
+      - run: npm run lint:ci
       - run: npm test
+      - run: npm run test:e2e
 
   frontend:
     name: Frontend Lint & Build
