@@ -1,0 +1,33 @@
+services:
+  mongodb:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      MONGO_URI: mongodb://mongodb:27017/taskflow
+      PORT: 8000
+      CORS_ORIGIN: http://localhost:3000
+      JWT_ACCESS_SECRET: change-me-to-a-strong-secret
+      JWT_ACCESS_EXPIRATION: 900s
+    depends_on:
+      - mongodb
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8000
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  mongo_data:
