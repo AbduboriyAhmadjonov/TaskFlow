@@ -6,7 +6,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { BoardsModule } from './boards/boards.module';
 import { TasksModule } from './tasks/tasks.module';
-import { HealthController } from './health/health.controller';
+import { HealthModule } from './health/health.module';
 import { LoggingInterceptor } from './common/logging.interceptor';
 import { MongoExceptionFilter } from './common/mongo-exception.filter';
 
@@ -26,8 +26,8 @@ import { MongoExceptionFilter } from './common/mongo-exception.filter';
     AuthModule,
     BoardsModule,
     TasksModule,
+    HealthModule,
   ],
-  controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
