@@ -10,7 +10,7 @@ import { Board, BoardSchema } from '../boards/board.schema';
 @Module({
   imports: [
     MongooseModule.forFeature([
-      { name: Task.name, schema: TaskSchema },  
+      { name: Task.name, schema: TaskSchema },
       { name: Board.name, schema: BoardSchema },
     ]),
   ],

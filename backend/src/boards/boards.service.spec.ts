@@ -105,7 +105,9 @@ describe('BoardsService', () => {
 
       await service.remove('board-id', 'user-1');
 
-      expect(mockTaskModel.deleteMany).toHaveBeenCalledWith({ boardId: 'board-id' });
+      expect(mockTaskModel.deleteMany).toHaveBeenCalledWith({
+        boardId: 'board-id',
+      });
       expect(mockBoardModel.findByIdAndDelete).toHaveBeenCalledWith('board-id');
     });
   });

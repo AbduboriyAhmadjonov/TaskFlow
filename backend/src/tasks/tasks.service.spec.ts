@@ -63,7 +63,11 @@ describe('TasksService', () => {
       mockBoardModel.findById.mockResolvedValue(null);
 
       await expect(
-        service.create('bad-id', { title: 'Task', status: TaskStatus.TODO }, 'user-1'),
+        service.create(
+          'bad-id',
+          { title: 'Task', status: TaskStatus.TODO },
+          'user-1',
+        ),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -74,7 +78,11 @@ describe('TasksService', () => {
       });
 
       await expect(
-        service.create('board-id', { title: 'Task', status: TaskStatus.TODO }, 'user-1'),
+        service.create(
+          'board-id',
+          { title: 'Task', status: TaskStatus.TODO },
+          'user-1',
+        ),
       ).rejects.toThrow(ForbiddenException);
     });
   });
@@ -107,10 +115,18 @@ describe('TasksService', () => {
         _id: 'board-id',
         userId: { toString: () => 'user-1' },
       });
-      const updated = { _id: 'task-id', title: 'Updated', status: TaskStatus.DONE };
+      const updated = {
+        _id: 'task-id',
+        title: 'Updated',
+        status: TaskStatus.DONE,
+      };
       mockTaskModel.findByIdAndUpdate.mockResolvedValue(updated);
 
-      const result = await service.update('task-id', { status: TaskStatus.DONE }, 'user-1');
+      const result = await service.update(
+        'task-id',
+        { status: TaskStatus.DONE },
+        'user-1',
+      );
 
       expect(result).toEqual(updated);
     });

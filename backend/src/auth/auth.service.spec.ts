@@ -82,7 +82,10 @@ describe('AuthService', () => {
       mockUserModel.findOne.mockResolvedValue({ email: 'test@example.com' });
 
       await expect(
-        service.register({ email: 'test@example.com', password: 'password123' }),
+        service.register({
+          email: 'test@example.com',
+          password: 'password123',
+        }),
       ).rejects.toThrow(BadRequestException);
     });
   });
@@ -130,8 +133,14 @@ describe('AuthService', () => {
 
   describe('refresh', () => {
     it('should return new tokens for a valid refresh token', async () => {
-      mockJwtService.verify.mockReturnValue({ sub: 'user-id', email: 'test@example.com' });
-      mockUserModel.findById.mockResolvedValue({ _id: 'user-id', email: 'test@example.com' });
+      mockJwtService.verify.mockReturnValue({
+        sub: 'user-id',
+        email: 'test@example.com',
+      });
+      mockUserModel.findById.mockResolvedValue({
+        _id: 'user-id',
+        email: 'test@example.com',
+      });
 
       const result = await service.refresh('valid-refresh-token');
 
@@ -140,9 +149,13 @@ describe('AuthService', () => {
     });
 
     it('should throw UnauthorizedException for invalid refresh token', async () => {
-      mockJwtService.verify.mockImplementation(() => { throw new Error('invalid'); });
+      mockJwtService.verify.mockImplementation(() => {
+        throw new Error('invalid');
+      });
 
-      await expect(service.refresh('bad-token')).rejects.toThrow(UnauthorizedException);
+      await expect(service.refresh('bad-token')).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
   });
 });

@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Board, BoardDocument } from './board.schema';
@@ -43,7 +47,9 @@ export class BoardsService {
   async update(id: string, dto: UpdateBoardDto, userId: string) {
     await this.findOne(id, userId);
 
-    const updatedBoard = await this.boardModel.findByIdAndUpdate(id, dto, { new: true });
+    const updatedBoard = await this.boardModel.findByIdAndUpdate(id, dto, {
+      new: true,
+    });
 
     if (!updatedBoard) {
       throw new NotFoundException('Board not found');

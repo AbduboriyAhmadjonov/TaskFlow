@@ -7,22 +7,13 @@ import {
   Patch,
   Post,
   Req,
-  UseGuards,
 } from '@nestjs/common';
-import { Request } from 'express';
 import { BoardsService } from './boards.service';
 import { CreateBoardDto } from './dto/create-board.dto';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UpdateBoardDto } from './dto/update-board.dto';
-
-type AuthenticatedRequest = Request & {
-  user: {
-    sub: string;
-  };
-};
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 
 @Controller('boards')
-@UseGuards(JwtAuthGuard)
 export class BoardsController {
   constructor(private readonly boardsService: BoardsService) {}
 

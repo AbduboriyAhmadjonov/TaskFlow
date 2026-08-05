@@ -1,18 +1,20 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
-import { Request } from 'express';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { TasksService } from './tasks.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateTaskDto } from './dto/create-task-dto.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { PaginationQueryDto } from './dto/pagination-query.dto';
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 
-type AuthenticatedRequest = Request & {
-  user: {
-    sub: string;
-  };
-};
-
-@UseGuards(JwtAuthGuard)
 @Controller()
 export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
@@ -38,7 +40,11 @@ export class TasksController {
   }
 
   @Put('tasks/:id')
-  update(@Param('id') id: string, @Body() dto: UpdateTaskDto, @Req() req: AuthenticatedRequest) {
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateTaskDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
     return this.tasksService.update(id, dto, req.user.sub);
   }
 
