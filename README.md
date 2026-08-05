@@ -1,6 +1,8 @@
 # TaskFlow
 
-A full-stack Kanban-style task management application built with React and NestJS.
+A full-stack Kanban task manager built with React and NestJS. Multiple boards
+per account, drag-and-drop across columns, JWT auth with silent token refresh,
+and a containerised stack that comes up with one command.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
@@ -8,118 +10,163 @@ A full-stack Kanban-style task management application built with React and NestJ
 ![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 
-<!-- Add a screenshot of your app here -->
-<!-- ![TaskFlow Screenshot](screenshot.png) -->
+![TaskFlow board](docs/screenshot.png)
 
 ## Features
 
-- **User Authentication** -- Register and log in with JWT-based auth
-- **Kanban Board** -- Organize tasks across TODO, In Progress, and Done columns
-- **Task Management** -- Create, edit, and delete tasks with titles, descriptions, priorities, and due dates
-- **Priority Levels** -- Assign Low, Medium, High, or Highest priority to tasks
-- **Drag-and-drop Status** -- Move tasks between columns with status dropdowns
-- **Responsive Design** -- Works on desktop and mobile screens
+- **Multiple boards** — create, switch between and delete boards; deleting one
+  removes its tasks with it
+- **Drag-and-drop** — move tasks between TODO, In Progress and Done; the board
+  updates immediately and rolls back if the request fails
+- **Task management** — titles, descriptions, four priority levels, due dates
+- **JWT auth with refresh** — short-lived access tokens; expired requests are
+  retried transparently after a single refresh, with concurrent requests queued
+  behind it rather than each firing their own
+- **Per-account isolation** — every board and task operation verifies ownership
+  server-side, covered by an end-to-end test suite
+- **Dark mode** and responsive layout
 
 ## Tech Stack
 
-| Layer     | Technology                         |
-|-----------|------------------------------------|
-| Frontend  | React 19, TypeScript, Tailwind CSS |
-| Backend   | NestJS 11, TypeScript, Mongoose    |
-| Database  | MongoDB                            |
-| Auth      | JWT + Passport                     |
-| Build     | Vite, Docker                       |
-| CI/CD     | GitHub Actions                     |
+| Layer     | Technology                          |
+|-----------|-------------------------------------|
+| Frontend  | React 19, TypeScript, Tailwind CSS  |
+| Backend   | NestJS 11, TypeScript, Mongoose     |
+| Database  | MongoDB                             |
+| Auth      | JWT + Passport                      |
+| API docs  | OpenAPI via `@nestjs/swagger`       |
+| Testing   | Jest, Supertest, mongodb-memory-server |
+| Build     | Vite, Docker                        |
+| CI/CD     | GitHub Actions                      |
 
 ## Getting Started
 
-### Prerequisites
-
-- Node.js 20+
-- MongoDB (local or [MongoDB Atlas](https://www.mongodb.com/atlas))
-
-### Local Development
-
-1. **Clone the repository**
-
-   ```bash
-   git clone https://github.com/<your-username>/TaskFlow.git
-   cd TaskFlow
-   ```
-
-2. **Set up the backend**
-
-   ```bash
-   cd backend
-   cp .env.example .env    # Edit .env with your MongoDB URI and JWT secret
-   npm install
-   npm run dev
-   ```
-
-3. **Set up the frontend**
-
-   ```bash
-   cd frontend
-   cp .env.example .env    # Edit if your backend runs on a different port
-   npm install
-   npm run dev
-   ```
-
-4. Open **http://localhost:5173** in your browser
-
-### Docker
-
-Spin up the entire stack with one command:
+### Docker (recommended)
 
 ```bash
+git clone https://github.com/AbduboriyAhmadjonov/TaskFlow.git
+cd TaskFlow
 docker compose up --build
 ```
 
-This starts MongoDB, the backend API, and the frontend. Open **http://localhost:3000**.
+MongoDB, the API and the frontend come up in order, each waiting on the
+previous one's health check. Open **http://localhost:3000**.
 
-## Project Structure
+The compose file ships dev-only JWT secrets so it runs out of the box. Override
+them with a `.env` file next to `docker-compose.yml` for anything beyond local
+use.
 
+### Running locally
+
+**Prerequisites:** Node.js 20+, and MongoDB (local or
+[Atlas](https://www.mongodb.com/atlas)).
+
+```bash
+# backend
+cd backend
+cp .env.example .env    # set MONGO_URI and the JWT secrets
+npm install
+npm run dev
+
+# frontend, in a second shell
+cd frontend
+cp .env.example .env    # point VITE_API_URL at the backend
+npm install
+npm run dev
 ```
-TaskFlow/
-├── backend/                 # NestJS API
-│   └── src/
-│       ├── auth/            # Authentication (JWT, Passport)
-│       ├── boards/          # Board CRUD
-│       ├── tasks/           # Task CRUD
-│       └── users/           # User schema
-├── frontend/                # React SPA
-│   └── src/
-│       ├── api/             # Axios client
-│       ├── components/      # Column, TaskCard
-│       ├── pages/           # Login, Register, Dashboard
-│       └── types/           # TypeScript interfaces
-├── docker-compose.yml
-└── .github/workflows/ci.yml # CI pipeline
-```
 
-## API Endpoints
+Open **http://localhost:5173**.
 
-| Method | Endpoint                  | Description         | Auth |
-|--------|---------------------------|---------------------|------|
-| POST   | `/auth/register`          | Register a user     | No   |
-| POST   | `/auth/login`             | Log in              | No   |
-| GET    | `/auth/me`                | Current user info   | Yes  |
-| POST   | `/boards`                 | Create a board      | Yes  |
-| GET    | `/boards`                 | List user's boards  | Yes  |
-| GET    | `/boards/:id`             | Get a board         | Yes  |
-| PATCH  | `/boards/:id`             | Update a board      | Yes  |
-| DELETE | `/boards/:id`             | Delete a board      | Yes  |
-| POST   | `/boards/:boardId/tasks`  | Create a task       | Yes  |
-| GET    | `/boards/:boardId/tasks`  | List board's tasks  | Yes  |
-| PUT    | `/tasks/:id`              | Update a task       | Yes  |
-| DELETE | `/tasks/:id`              | Delete a task       | Yes  |
+## API
+
+Interactive OpenAPI docs are served at **`/api`** when the backend is running
+(`http://localhost:8000/api`), generated from the same DTO definitions the
+request validator enforces.
+
+![TaskFlow API docs](docs/api-docs.png)
+
+| Method | Endpoint                  | Description             | Auth |
+|--------|---------------------------|-------------------------|------|
+| POST   | `/auth/register`          | Register a user         | No   |
+| POST   | `/auth/login`             | Log in                  | No   |
+| POST   | `/auth/refresh`           | Exchange a refresh token| No   |
+| GET    | `/auth/me`                | Current user info       | Yes  |
+| POST   | `/boards`                 | Create a board          | Yes  |
+| GET    | `/boards`                 | List the user's boards  | Yes  |
+| GET    | `/boards/:id`             | Get a board             | Yes  |
+| PATCH  | `/boards/:id`             | Update a board          | Yes  |
+| DELETE | `/boards/:id`             | Delete a board          | Yes  |
+| POST   | `/boards/:boardId/tasks`  | Create a task           | Yes  |
+| GET    | `/boards/:boardId/tasks`  | List a board's tasks    | Yes  |
+| PUT    | `/tasks/:id`              | Update a task           | Yes  |
+| DELETE | `/tasks/:id`              | Delete a task           | Yes  |
+| GET    | `/health`                 | Liveness + DB ping      | No   |
+
+Task listing is paginated (`?page=1&limit=50`) and responds with
+`{ data, total, page, limit }`.
 
 ## Testing
 
 ```bash
 cd backend
-npm test
+npm test         # unit tests against mocked models
+npm run test:e2e # boots the app on an in-memory MongoDB and drives it over HTTP
 ```
+
+The e2e suite registers two accounts and asserts the second cannot read, list,
+create, update or delete anything belonging to the first — the ownership rules
+are the only thing separating one account's data from another's, so they get
+tested through the real guard and database rather than only against mocks.
+
+CI runs lint, unit tests and e2e for the backend, and lint plus a production
+build for the frontend, on every push and pull request.
+
+## Project Structure
+
+```
+TaskFlow/
+├── backend/                      # NestJS API
+│   ├── src/
+│   │   ├── auth/                 # JWT strategy, global guard, DTOs
+│   │   ├── boards/               # Board CRUD + ownership checks
+│   │   ├── tasks/                # Task CRUD + pagination
+│   │   ├── users/                # User schema
+│   │   ├── common/               # Logging interceptor, Mongo exception filter
+│   │   └── health/               # Terminus health check
+│   └── test/                     # End-to-end suite
+├── frontend/                     # React SPA
+│   └── src/
+│       ├── api/                  # Axios client + refresh interceptor
+│       ├── components/           # BoardBar, Column, TaskCard, dialogs
+│       ├── pages/                # Home, Login, Register, Dashboard
+│       └── types/                # Shared interfaces
+├── docker-compose.yml
+└── .github/workflows/ci.yml
+```
+
+## Design notes and trade-offs
+
+**Tokens live in `localStorage`.** That keeps the SPA stateless and the API
+free of cookie/CSRF handling, at the cost of being readable by any script that
+achieves XSS. For a deployment holding real data I'd move the refresh token to
+an `httpOnly`, `SameSite=Strict` cookie and keep only the short-lived access
+token in memory.
+
+**MongoDB with string foreign keys.** `Task.boardId` and `Board.userId` are
+stored as strings rather than `ObjectId` refs, so there's no `populate()` and
+no referential integrity — the application enforces the relationship instead.
+It's the simpler choice for a document store with a shallow graph, but a
+relational schema would be a better fit if boards gained sharing or membership.
+
+**Ownership is checked in the service layer, not in a query filter.** Each
+mutation loads the board and compares `userId` before acting, which costs an
+extra round-trip but keeps the authorisation rule in one readable place. A
+scoped query (`findOne({ _id, userId })`) would be faster and is the change I'd
+make first under load.
+
+**Rate limiting is global at 30 requests/minute.** Enough to demonstrate the
+guard, low enough that a burst of drag-and-drop could hit it. Per-route limits —
+strict on `/auth/login`, generous on task updates — would be the real design.
 
 ## License
 
