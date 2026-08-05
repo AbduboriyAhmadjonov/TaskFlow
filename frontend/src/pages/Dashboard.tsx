@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AxiosError } from "axios";
 import { useNavigate } from "react-router-dom";
 import { DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors, closestCenter } from "@dnd-kit/core";
 import { api, clearAuthToken } from "../api/axios";
+import BoardBar from "../components/BoardBar";
 import Column from "../components/Column";
+import ConfirmDialog from "../components/ConfirmDialog";
 import DashboardSkeleton from "../components/Skeleton";
 import { TaskStatus } from "../types/task";
 import { useDarkMode } from "../hooks/useDarkMode";
-import type { Board, Task, TaskPriority } from "../types/task";
+import type { Board, Task, TaskPage, TaskPriority } from "../types/task";
 import toast from "react-hot-toast";
 
 const getErrorMessage = (error: unknown, fallback: string) => {
@@ -26,6 +28,31 @@ const statusForColumn: Record<string, TaskStatus> = {
   done: TaskStatus.DONE,
 };
 
+const PAGE_SIZE = 100;
+
+/**
+ * The API pages tasks, so one request only ever returns the first page. Walk
+ * the pages until we hold `total` of them, otherwise a board with more tasks
+ * than the page size silently loses the rest.
+ */
+const fetchAllTasks = async (boardId: string) => {
+  const collected: Task[] = [];
+  let page = 1;
+
+  for (;;) {
+    const { data } = await api.get<TaskPage>(`/boards/${boardId}/tasks`, {
+      params: { page: String(page), limit: String(PAGE_SIZE) },
+    });
+
+    collected.push(...data.data);
+
+    if (data.data.length === 0 || collected.length >= data.total) break;
+    page += 1;
+  }
+
+  return collected;
+};
+
 const SunIcon = () => (
   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
     <circle cx="12" cy="12" r="5" />
@@ -42,10 +69,13 @@ const MoonIcon = () => (
 const Dashboard = () => {
   const navigate = useNavigate();
   const [dark, toggleDark] = useDarkMode();
-  const [board, setBoard] = useState<Board | null>(null);
+  const [boards, setBoards] = useState<Board[]>([]);
+  const [activeBoardId, setActiveBoardId] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
+  const [switchingBoard, setSwitchingBoard] = useState(false);
   const [error, setError] = useState("");
+  const [boardPendingDelete, setBoardPendingDelete] = useState<Board | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -53,6 +83,8 @@ const Dashboard = () => {
 
   const userEmail = localStorage.getItem("userEmail") ?? "";
   const userInitial = (userEmail[0] ?? "U").toUpperCase();
+
+  const activeBoard = boards.find((board) => board._id === activeBoardId) ?? null;
 
   useEffect(() => {
     const initializeDashboard = async () => {
@@ -66,24 +98,22 @@ const Dashboard = () => {
       try {
         setError("");
         const boardsResponse = await api.get<Board[]>("/boards");
-        const existingBoard = boardsResponse.data[0];
-        const activeBoard =
-          existingBoard ??
-          (
-            await api.post<Board>("/boards", {
-              title: "My Board",
-              description: "",
-            })
-          ).data;
+        let available = boardsResponse.data;
 
-        const tasksResponse = await api.get<{ data: Task[]; total: number }>(
-          `/boards/${activeBoard._id}/tasks`,
-        );
+        // First visit: give the account something to land on.
+        if (available.length === 0) {
+          const created = await api.post<Board>("/boards", {
+            title: "My Board",
+            description: "",
+          });
+          available = [created.data];
+        }
 
-        setBoard(activeBoard);
-        setTasks(tasksResponse.data.data);
+        setBoards(available);
+        setActiveBoardId(available[0]._id);
+        setTasks(await fetchAllTasks(available[0]._id));
       } catch (dashboardError) {
-        setError(getErrorMessage(dashboardError, "Unable to load your board."));
+        setError(getErrorMessage(dashboardError, "Unable to load your boards."));
       } finally {
         setLoading(false);
       }
@@ -92,10 +122,55 @@ const Dashboard = () => {
     void initializeDashboard();
   }, [navigate]);
 
-  const createTask = async (title: string, description: string, priority: TaskPriority, dueDate?: string) => {
-    if (!board) return;
+  const selectBoard = useCallback(
+    async (boardId: string) => {
+      if (boardId === activeBoardId) return;
 
-    const response = await api.post<Task>(`/boards/${board._id}/tasks`, {
+      setActiveBoardId(boardId);
+      setSwitchingBoard(true);
+      try {
+        setError("");
+        setTasks(await fetchAllTasks(boardId));
+      } catch (selectError) {
+        setTasks([]);
+        setError(getErrorMessage(selectError, "Unable to load that board."));
+      } finally {
+        setSwitchingBoard(false);
+      }
+    },
+    [activeBoardId],
+  );
+
+  const createBoard = async (title: string) => {
+    const { data } = await api.post<Board>("/boards", { title });
+    setBoards((current) => [...current, data]);
+    setActiveBoardId(data._id);
+    setTasks([]);
+    toast.success("Board created");
+  };
+
+  const deleteBoard = async (board: Board) => {
+    setBoardPendingDelete(null);
+    try {
+      await api.delete(`/boards/${board._id}`);
+      const remaining = boards.filter((item) => item._id !== board._id);
+      setBoards(remaining);
+      toast.success("Board deleted");
+
+      if (board._id === activeBoardId && remaining.length > 0) {
+        setActiveBoardId(remaining[0]._id);
+        setTasks(await fetchAllTasks(remaining[0]._id));
+      }
+    } catch (deleteError) {
+      toast.error(getErrorMessage(deleteError, "Could not delete that board."));
+    }
+  };
+
+  // Column renders the failure inline next to the form, so let it reject.
+  const createTask = async (title: string, description: string, priority: TaskPriority, dueDate?: string) => {
+    if (!activeBoard) return;
+
+    const response = await api.post<Task>(`/boards/${activeBoard._id}/tasks`, {
       title,
       description: description || undefined,
       priority,
@@ -107,15 +182,32 @@ const Dashboard = () => {
   };
 
   const deleteTask = async (id: string) => {
-    await api.delete(`/tasks/${id}`);
-    setTasks((currentTasks) => currentTasks.filter((task) => task._id !== id));
+    const previous = tasks;
+    setTasks((current) => current.filter((task) => task._id !== id));
+
+    try {
+      await api.delete(`/tasks/${id}`);
+    } catch (deleteError) {
+      setTasks(previous);
+      toast.error(getErrorMessage(deleteError, "Failed to delete task"));
+    }
   };
 
   const updateStatus = async (id: string, status: TaskStatus) => {
-    const response = await api.put<Task>(`/tasks/${id}`, { status });
-    setTasks((currentTasks) =>
-      currentTasks.map((task) => (task._id === id ? response.data : task)),
+    const previous = tasks;
+    setTasks((current) =>
+      current.map((task) => (task._id === id ? { ...task, status } : task)),
     );
+
+    try {
+      const response = await api.put<Task>(`/tasks/${id}`, { status });
+      setTasks((current) =>
+        current.map((task) => (task._id === id ? response.data : task)),
+      );
+    } catch (statusError) {
+      setTasks(previous);
+      toast.error(getErrorMessage(statusError, "Failed to update task"));
+    }
   };
 
   const editTask = async (id: string, data: Partial<Task>) => {
@@ -171,7 +263,7 @@ const Dashboard = () => {
 
   if (loading) return <DashboardSkeleton />;
 
-  if (!board) {
+  if (!activeBoard) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-sky-700 p-6 dark:bg-slate-900">
         <div className="rounded-2xl bg-white p-6 text-center shadow-lg dark:bg-slate-800">
@@ -198,7 +290,10 @@ const Dashboard = () => {
             <p className="text-xs uppercase tracking-[0.24em] text-sky-100/80">
               Board
             </p>
-            <h1 className="mt-2 text-3xl font-semibold">{board.title}</h1>
+            <h1 className="mt-2 text-3xl font-semibold">{activeBoard.title}</h1>
+            <p className="mt-1 text-xs text-sky-100/70">
+              {tasks.length} {tasks.length === 1 ? "task" : "tasks"}
+            </p>
           </div>
           <div className="flex items-center gap-3 self-start">
             <div
@@ -225,6 +320,14 @@ const Dashboard = () => {
           </div>
         </div>
 
+        <BoardBar
+          boards={boards}
+          activeBoardId={activeBoardId}
+          onSelect={(id) => void selectBoard(id)}
+          onCreate={createBoard}
+          onDelete={setBoardPendingDelete}
+        />
+
         {error ? (
           <div className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 shadow-sm dark:bg-rose-900/20 dark:text-rose-400">
             {error}
@@ -232,7 +335,11 @@ const Dashboard = () => {
         ) : null}
 
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div
+            className={`grid grid-cols-1 gap-4 transition-opacity md:grid-cols-3 ${
+              switchingBoard ? "opacity-50" : ""
+            }`}
+          >
             <Column
               id="todo"
               title="TODO"
@@ -263,6 +370,16 @@ const Dashboard = () => {
           </div>
         </DndContext>
       </div>
+
+      <ConfirmDialog
+        open={boardPendingDelete !== null}
+        title="Delete board"
+        message={`“${boardPendingDelete?.title ?? ""}” and all of its tasks will be removed. This cannot be undone.`}
+        onConfirm={() => {
+          if (boardPendingDelete) void deleteBoard(boardPendingDelete);
+        }}
+        onCancel={() => setBoardPendingDelete(null)}
+      />
     </div>
   );
 };

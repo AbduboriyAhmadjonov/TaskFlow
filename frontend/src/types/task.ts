@@ -25,6 +25,14 @@ export interface Task {
   priority: TaskPriority;
 }
 
+/** Shape returned by GET /boards/:boardId/tasks. */
+export interface TaskPage {
+  data: Task[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 export interface Board {
   _id: string;
   title: string;
