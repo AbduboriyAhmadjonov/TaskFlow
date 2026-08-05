@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -11,6 +11,7 @@ import { BoardsModule } from './boards/boards.module';
 import { TasksModule } from './tasks/tasks.module';
 import { HealthController } from './health/health.controller';
 import { LoggingInterceptor } from './common/logging.interceptor';
+import { MongoExceptionFilter } from './common/mongo-exception.filter';
 
 @Module({
   imports: [
@@ -20,7 +21,7 @@ import { LoggingInterceptor } from './common/logging.interceptor';
     }),
     MongooseModule.forRootAsync({
       imports: [ConfigModule],
-      useFactory: async (configService: ConfigService) => ({
+      useFactory: (configService: ConfigService) => ({
         uri: configService.get<string>('MONGO_URI'),
       }),
       inject: [ConfigService],
@@ -33,8 +34,9 @@ import { LoggingInterceptor } from './common/logging.interceptor';
   controllers: [AppController, HealthController],
   providers: [
     AppService,
-    LoggingInterceptor,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
+    { provide: APP_FILTER, useClass: MongoExceptionFilter },
   ],
 })
 export class AppModule {}
