@@ -9,12 +9,15 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { TasksService } from './tasks.service';
 import { CreateTaskDto } from './dto/create-task-dto.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { PaginationQueryDto } from './dto/pagination-query.dto';
 import type { AuthenticatedRequest } from '../auth/authenticated-request';
 
+@ApiTags('tasks')
+@ApiBearerAuth()
 @Controller()
 export class TasksController {
   constructor(private readonly tasksService: TasksService) {}

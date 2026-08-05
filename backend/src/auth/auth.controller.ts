@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Post, Req } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -6,6 +7,7 @@ import { RefreshDto } from './dto/refresh.dto';
 import { Public } from './decorators/public.decorator';
 import type { AuthenticatedRequest } from './authenticated-request';
 
+@ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -28,6 +30,8 @@ export class AuthController {
     return this.authService.refresh(dto.refresh_token);
   }
 
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Return the identity carried by the access token' })
   @Get('me')
   getMe(@Req() req: AuthenticatedRequest) {
     return req.user;
