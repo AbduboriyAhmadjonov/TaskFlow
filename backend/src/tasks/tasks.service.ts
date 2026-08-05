@@ -33,7 +33,7 @@ export class TasksService {
     });
   }
 
-  async findByBoard(boardId: string, userId: string) {
+  async findByBoard(boardId: string, userId: string, page = 1, limit = 50) {
     const board = await this.boardModel.findById(boardId);
 
     if (!board) {
@@ -44,7 +44,13 @@ export class TasksService {
       throw new ForbiddenException('Access denied');
     }
 
-    return this.taskModel.find({ boardId });
+    const skip = (page - 1) * limit;
+    const [data, total] = await Promise.all([
+      this.taskModel.find({ boardId }).skip(skip).limit(limit),
+      this.taskModel.countDocuments({ boardId }),
+    ]);
+
+    return { data, total, page, limit };
   }
 
   async update(taskId: string, dto: UpdateTaskDto, userId: string) {

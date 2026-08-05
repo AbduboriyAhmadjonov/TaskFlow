@@ -38,3 +38,6 @@ export class Task {
 }
 
 export const TaskSchema = SchemaFactory.createForClass(Task);
+
+TaskSchema.index({ boardId: 1 });
+TaskSchema.index({ boardId: 1, status: 1 });

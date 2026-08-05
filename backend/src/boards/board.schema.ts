@@ -19,3 +19,5 @@ export class Board {
 }
 
 export const BoardSchema = SchemaFactory.createForClass(Board);
+
+BoardSchema.index({ userId: 1 });
