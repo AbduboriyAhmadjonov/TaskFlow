@@ -7,9 +7,9 @@ import BoardBar from "../components/BoardBar";
 import Column from "../components/Column";
 import ConfirmDialog from "../components/ConfirmDialog";
 import DashboardSkeleton from "../components/Skeleton";
-import { TaskStatus } from "../types/task";
+import { TaskPriority, TaskStatus } from "../types/task";
 import { useDarkMode } from "../hooks/useDarkMode";
-import type { Board, Task, TaskPage, TaskPriority } from "../types/task";
+import type { Board, Task, TaskPage } from "../types/task";
 import toast from "react-hot-toast";
 
 const getErrorMessage = (error: unknown, fallback: string) => {
@@ -60,6 +60,13 @@ const SunIcon = () => (
   </svg>
 );
 
+const SearchIcon = () => (
+  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M21 21l-4.3-4.3" strokeLinecap="round" />
+  </svg>
+);
+
 const MoonIcon = () => (
   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
     <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
@@ -76,6 +83,8 @@ const Dashboard = () => {
   const [switchingBoard, setSwitchingBoard] = useState(false);
   const [error, setError] = useState("");
   const [boardPendingDelete, setBoardPendingDelete] = useState<Board | null>(null);
+  const [query, setQuery] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState<"all" | TaskPriority>("all");
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -296,9 +305,20 @@ const Dashboard = () => {
     navigate("/login", { replace: true });
   };
 
-  const todo = tasks.filter((task) => task.status === TaskStatus.TODO);
-  const inProgress = tasks.filter((task) => task.status === TaskStatus.IN_PROGRESS);
-  const done = tasks.filter((task) => task.status === TaskStatus.DONE);
+  const search = query.trim().toLowerCase();
+  const visibleTasks = tasks.filter((task) => {
+    if (priorityFilter !== "all" && task.priority !== priorityFilter) return false;
+    if (!search) return true;
+    return (
+      task.title.toLowerCase().includes(search) ||
+      (task.description ?? "").toLowerCase().includes(search)
+    );
+  });
+  const isFiltered = visibleTasks.length !== tasks.length;
+
+  const todo = visibleTasks.filter((task) => task.status === TaskStatus.TODO);
+  const inProgress = visibleTasks.filter((task) => task.status === TaskStatus.IN_PROGRESS);
+  const done = visibleTasks.filter((task) => task.status === TaskStatus.DONE);
 
   if (loading) return <DashboardSkeleton />;
 
@@ -322,16 +342,19 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-sky-700 p-4 dark:bg-slate-900 sm:p-6">
+    <div className="min-h-screen bg-slate-100 p-4 dark:bg-slate-950 sm:p-6">
       <div className="mx-auto max-w-7xl">
-        <div className="mb-6 flex flex-col gap-4 rounded-3xl bg-white/12 p-5 text-white shadow-lg backdrop-blur-sm sm:flex-row sm:items-start sm:justify-between">
+        <div className="mb-5 rounded-3xl bg-gradient-to-br from-sky-700 to-sky-800 p-5 text-white shadow-lg dark:from-slate-800 dark:to-slate-900 dark:ring-1 dark:ring-slate-700">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-xs uppercase tracking-[0.24em] text-sky-100/80">
               Board
             </p>
             <h1 className="mt-2 text-3xl font-semibold">{activeBoard.title}</h1>
             <p className="mt-1 text-xs text-sky-100/70">
-              {tasks.length} {tasks.length === 1 ? "task" : "tasks"}
+              {isFiltered
+                ? `${visibleTasks.length} of ${tasks.length} tasks shown`
+                : `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`}
             </p>
           </div>
           <div className="flex items-center gap-3 self-start">
@@ -357,15 +380,57 @@ const Dashboard = () => {
               Logout
             </button>
           </div>
+          </div>
+
+          <div className="mt-5 border-t border-white/15 pt-4">
+            <BoardBar
+              boards={boards}
+              activeBoardId={activeBoardId}
+              onSelect={(id) => void selectBoard(id)}
+              onCreate={createBoard}
+              onDelete={setBoardPendingDelete}
+            />
+          </div>
         </div>
 
-        <BoardBar
-          boards={boards}
-          activeBoardId={activeBoardId}
-          onSelect={(id) => void selectBoard(id)}
-          onCreate={createBoard}
-          onDelete={setBoardPendingDelete}
-        />
+        <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+              <SearchIcon />
+            </span>
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => { if (event.key === "Escape") setQuery(""); }}
+              placeholder="Search tasks..."
+              aria-label="Search tasks"
+              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-2 focus:ring-sky-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:focus:ring-sky-950"
+            />
+          </div>
+
+          <select
+            value={priorityFilter}
+            onChange={(event) => setPriorityFilter(event.target.value as "all" | TaskPriority)}
+            aria-label="Filter by priority"
+            className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-600 shadow-sm outline-none transition focus:border-sky-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+          >
+            <option value="all">All priorities</option>
+            <option value={TaskPriority.HIGHEST}>Highest</option>
+            <option value={TaskPriority.HIGH}>High</option>
+            <option value={TaskPriority.MEDIUM}>Medium</option>
+            <option value={TaskPriority.LOW}>Low</option>
+          </select>
+
+          {isFiltered ? (
+            <button
+              type="button"
+              onClick={() => { setQuery(""); setPriorityFilter("all"); }}
+              className="rounded-xl px-3 py-2.5 text-sm font-medium text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
+            >
+              Clear
+            </button>
+          ) : null}
+        </div>
 
         {error ? (
           <div className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 shadow-sm dark:bg-rose-900/20 dark:text-rose-400">

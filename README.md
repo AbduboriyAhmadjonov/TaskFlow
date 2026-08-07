@@ -12,6 +12,13 @@ and a containerised stack that comes up with one command.
 
 ![TaskFlow board](docs/screenshot.png)
 
+<details>
+<summary>Dark mode</summary>
+
+![TaskFlow board in dark mode](docs/screenshot-dark.png)
+
+</details>
+
 ## Features
 
 - **Multiple boards** — create, switch between and delete boards; deleting one
@@ -19,6 +26,9 @@ and a containerised stack that comes up with one command.
 - **Drag-and-drop** — move tasks between TODO, In Progress and Done; the board
   updates immediately and rolls back if the request fails
 - **Task management** — titles, descriptions, four priority levels, due dates
+- **Due dates that read at a glance** — overdue, due today and due soon are
+  colour-coded rather than printed as inert text; finished work stops nagging
+- **Search and filter** across titles, descriptions and priority
 - **JWT auth with refresh** — short-lived access tokens; expired requests are
   retried transparently after a single refresh, with concurrent requests queued
   behind it rather than each firing their own

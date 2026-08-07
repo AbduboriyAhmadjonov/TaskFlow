@@ -99,10 +99,10 @@ const Column = ({ id, title, tasks, onDelete, onStatusChange, onEdit, onCreate }
   return (
     <div
       ref={setNodeRef}
-      className={`rounded-2xl p-4 shadow-sm ring-1 transition-colors ${
+      className={`rounded-2xl p-4 ring-1 transition-colors ${
         isOver
-          ? "bg-sky-50 ring-sky-300 dark:bg-sky-900/20 dark:ring-sky-700"
-          : "bg-slate-100 ring-slate-200 dark:bg-slate-800/50 dark:ring-slate-700"
+          ? "bg-sky-50 ring-sky-300 dark:bg-sky-950/40 dark:ring-sky-800"
+          : "bg-slate-200/50 ring-slate-200 dark:bg-slate-900/60 dark:ring-slate-800"
       }`}
     >
       <div className="mb-4 flex items-center justify-between">

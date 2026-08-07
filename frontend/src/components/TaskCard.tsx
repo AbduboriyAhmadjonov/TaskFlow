@@ -33,11 +33,17 @@ const statusOptions = [
   { value: TaskStatus.DONE, label: "DONE" },
 ] as const;
 
-const priorityStyles: Record<TaskPriority, string> = {
-  [TaskPriority.LOW]: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400",
-  [TaskPriority.MEDIUM]: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400",
-  [TaskPriority.HIGH]: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400",
-  [TaskPriority.HIGHEST]: "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400",
+/** Every card carries a priority stripe; only the urgent two get a badge. */
+const priorityEdge: Record<TaskPriority, string> = {
+  [TaskPriority.LOW]: "bg-slate-200 dark:bg-slate-600",
+  [TaskPriority.MEDIUM]: "bg-amber-300 dark:bg-amber-500/70",
+  [TaskPriority.HIGH]: "bg-orange-400 dark:bg-orange-500",
+  [TaskPriority.HIGHEST]: "bg-rose-500",
+};
+
+const priorityBadge: Partial<Record<TaskPriority, string>> = {
+  [TaskPriority.HIGH]: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
+  [TaskPriority.HIGHEST]: "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300",
 };
 
 const formatDate = (date?: string) => {
@@ -45,8 +51,57 @@ const formatDate = (date?: string) => {
   return new Date(date).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
-    year: "numeric",
   });
+};
+
+type DueState = "none" | "overdue" | "today" | "soon" | "later";
+
+const MS_PER_DAY = 86_400_000;
+
+/** Whole-day difference, so "due today" does not depend on the time of day. */
+const daysUntil = (date: string) => {
+  const due = new Date(date);
+  if (Number.isNaN(due.getTime())) return null;
+
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const startOfDue = new Date(due);
+  startOfDue.setHours(0, 0, 0, 0);
+
+  return Math.round((startOfDue.getTime() - startOfToday.getTime()) / MS_PER_DAY);
+};
+
+const dueState = (date: string | undefined, status: TaskStatus): DueState => {
+  if (!date) return "none";
+  // A finished task is not late; nagging about it is just noise.
+  if (status === TaskStatus.DONE) return "later";
+
+  const days = daysUntil(date);
+  if (days === null) return "none";
+  if (days < 0) return "overdue";
+  if (days === 0) return "today";
+  if (days <= 3) return "soon";
+  return "later";
+};
+
+const dueLabel = (date: string, state: DueState) => {
+  const days = daysUntil(date);
+  if (state === "overdue" && days !== null) {
+    return days === -1 ? "Yesterday" : `${Math.abs(days)} days late`;
+  }
+  if (state === "today") return "Due today";
+  if (state === "soon" && days !== null) {
+    return days === 1 ? "Tomorrow" : `In ${days} days`;
+  }
+  return formatDate(date) ?? "";
+};
+
+const dueStyles: Record<DueState, string> = {
+  none: "text-slate-400 dark:text-slate-500",
+  overdue: "bg-rose-50 text-rose-700 font-medium dark:bg-rose-950/50 dark:text-rose-300",
+  today: "bg-amber-50 text-amber-700 font-medium dark:bg-amber-950/50 dark:text-amber-300",
+  soon: "text-slate-600 dark:text-slate-300",
+  later: "text-slate-400 dark:text-slate-500",
 };
 
 const CalendarIcon = () => (
@@ -64,6 +119,13 @@ const TrashIcon = () => (
     <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
     <path d="M10 11v6M14 11v6" />
     <path d="M9 6V4h6v2" />
+  </svg>
+);
+
+const PencilIcon = () => (
+  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4z" />
   </svg>
 );
 
@@ -104,6 +166,8 @@ const TaskCard = ({ task, onDelete, onStatusChange, onEdit }: TaskCardProps) => 
     transition,
     opacity: isDragging ? 0.5 : 1,
   };
+
+  const due = dueState(task.dueDate, task.status);
 
   useEffect(() => {
     if (!isEditing) {
@@ -178,43 +242,90 @@ const TaskCard = ({ task, onDelete, onStatusChange, onEdit }: TaskCardProps) => 
       <div
         ref={setNodeRef}
         style={style}
-        className="mb-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
+        className="group relative mb-3 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200 transition hover:shadow-md hover:ring-slate-300 dark:bg-slate-800 dark:ring-slate-700 dark:hover:ring-slate-600"
       >
-        <div className="flex items-start gap-2">
+        <span
+          aria-hidden="true"
+          className={`absolute inset-y-0 left-0 w-1 ${priorityEdge[task.priority]}`}
+        />
+
+        {/* Kept out of the flow so a card without a badge has no empty row.
+            Always shown on touch screens, where there is no hover. */}
+        <div className="absolute right-2 top-2 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 max-md:opacity-100">
           <button
             type="button"
-            className="mt-0.5 shrink-0 cursor-grab touch-none active:cursor-grabbing"
+            aria-label="Edit"
+            title="Edit"
+            onClick={() => { setIsEditing(true); setError(""); }}
+            disabled={isDeleting}
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-60 dark:hover:bg-slate-700 dark:hover:text-white"
+          >
+            <PencilIcon />
+          </button>
+          <button
+            type="button"
+            aria-label="Delete"
+            title="Delete"
+            onClick={() => setShowConfirm(true)}
+            disabled={isDeleting || isUpdatingStatus}
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-60 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
+          >
+            <TrashIcon />
+          </button>
+        </div>
+
+        <div className="flex items-start gap-2 p-4 pl-5">
+          <button
+            type="button"
+            aria-label="Drag task"
+            className="mt-0.5 shrink-0 cursor-grab touch-none opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 active:cursor-grabbing max-md:opacity-100"
             {...attributes}
             {...listeners}
           >
             <GripIcon />
           </button>
-          <div className="min-w-0 flex-1">
-            <span className={`mb-2 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${priorityStyles[task.priority]}`}>
-              {task.priority} priority
-            </span>
 
-            <p className="mb-2 text-sm font-medium leading-snug text-slate-800 dark:text-slate-100">
+          <div className="min-w-0 flex-1">
+            {priorityBadge[task.priority] ? (
+              <span className={`mb-1.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${priorityBadge[task.priority]}`}>
+                {task.priority}
+              </span>
+            ) : null}
+
+            <p
+              className={`pr-14 text-sm font-medium leading-snug ${
+                task.status === TaskStatus.DONE
+                  ? "text-slate-400 line-through decoration-slate-300 dark:text-slate-500 dark:decoration-slate-600"
+                  : "text-slate-800 dark:text-slate-100"
+              }`}
+            >
               {task.title}
             </p>
 
             {task.description ? (
-              <p className="mb-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                 {task.description}
               </p>
             ) : null}
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1 text-xs text-slate-400">
-                <CalendarIcon />
-                {formatDate(task.dueDate) ?? "No due date"}
-              </div>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              {task.dueDate ? (
+                <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs ${dueStyles[due]}`}>
+                  <CalendarIcon />
+                  {dueLabel(task.dueDate, due)}
+                </span>
+              ) : (
+                <span className="text-xs text-slate-300 dark:text-slate-600">No due date</span>
+              )}
 
+              {/* The column heading already states the status, so this is only
+                  a way to move the card. Kept out of sight until needed. */}
               <select
                 value={task.status}
+                aria-label="Status"
                 onChange={(e) => handleStatusChange(e.target.value as TaskStatus)}
                 disabled={isUpdatingStatus || isDeleting}
-                className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600 outline-none focus:border-sky-400 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                className="-mr-1 cursor-pointer rounded border border-transparent bg-transparent py-0.5 pl-1 pr-0.5 text-xs text-slate-400 opacity-0 outline-none transition hover:border-slate-200 hover:text-slate-600 focus:border-sky-400 focus:text-slate-600 focus:opacity-100 disabled:opacity-60 group-hover:opacity-100 dark:text-slate-500 dark:hover:border-slate-600 dark:hover:text-slate-300 max-md:opacity-100"
               >
                 {statusOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -222,26 +333,6 @@ const TaskCard = ({ task, onDelete, onStatusChange, onEdit }: TaskCardProps) => 
                   </option>
                 ))}
               </select>
-            </div>
-
-            <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3 dark:border-slate-700">
-              <button
-                type="button"
-                onClick={() => { setIsEditing(true); setError(""); }}
-                disabled={isDeleting}
-                className="text-xs font-medium text-slate-500 hover:text-slate-800 disabled:opacity-60 dark:text-slate-400 dark:hover:text-white"
-              >
-                Edit
-              </button>
-              <span className="text-slate-200 dark:text-slate-600">|</span>
-              <button
-                type="button"
-                onClick={() => setShowConfirm(true)}
-                disabled={isDeleting || isUpdatingStatus}
-                className="text-xs font-medium text-rose-500 hover:text-rose-700 disabled:opacity-60"
-              >
-                {isDeleting ? "Deleting..." : "Delete"}
-              </button>
             </div>
 
             {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
