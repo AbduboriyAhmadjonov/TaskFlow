@@ -188,7 +188,8 @@ const Dashboard = () => {
   const createTask = async (title: string, description: string, priority: TaskPriority, dueDate?: string) => {
     if (!activeBoard) return;
 
-    const response = await api.post<Task>(`/boards/${activeBoard._id}/tasks`, {
+    const boardId = activeBoard._id;
+    const response = await api.post<Task>(`/boards/${boardId}/tasks`, {
       title,
       description: description || undefined,
       priority,
@@ -196,23 +197,36 @@ const Dashboard = () => {
       dueDate: dueDate || undefined,
     });
 
+    // The board may have changed while this was in flight; the task was still
+    // created, it just does not belong in what is on screen now.
+    if (intendedBoardId.current !== boardId) return;
     setTasks((current) => [...current, response.data]);
   };
 
   const deleteTask = async (id: string) => {
-    const previous = tasks;
+    const index = tasks.findIndex((task) => task._id === id);
+    const removed = tasks[index];
     setTasks((current) => current.filter((task) => task._id !== id));
 
     try {
       await api.delete(`/tasks/${id}`);
     } catch (deleteError) {
-      setTasks(previous);
+      // Put back only this card. Restoring a whole-list snapshot would also
+      // resurrect anything deleted while this request was in flight.
+      if (removed) {
+        setTasks((current) => {
+          if (current.some((task) => task._id === id)) return current;
+          const next = [...current];
+          next.splice(Math.min(index, next.length), 0, removed);
+          return next;
+        });
+      }
       toast.error(getErrorMessage(deleteError, "Failed to delete task"));
     }
   };
 
   const updateStatus = async (id: string, status: TaskStatus) => {
-    const previous = tasks;
+    const previousStatus = tasks.find((task) => task._id === id)?.status;
     setTasks((current) =>
       current.map((task) => (task._id === id ? { ...task, status } : task)),
     );
@@ -223,7 +237,14 @@ const Dashboard = () => {
         current.map((task) => (task._id === id ? response.data : task)),
       );
     } catch (statusError) {
-      setTasks(previous);
+      // Revert this card only, for the same reason as above.
+      if (previousStatus) {
+        setTasks((current) =>
+          current.map((task) =>
+            task._id === id ? { ...task, status: previousStatus } : task,
+          ),
+        );
+      }
       toast.error(getErrorMessage(statusError, "Failed to update task"));
     }
   };
