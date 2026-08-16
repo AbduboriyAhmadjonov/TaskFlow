@@ -3,3 +3,8 @@
 
 # OS
 .DS_Store
+
+# Deploy artifacts. Both are created on the server and hold host-specific
+# choices and secrets, so they must never end up in the repo.
+.env.prod
+docker-compose.prod.yml
