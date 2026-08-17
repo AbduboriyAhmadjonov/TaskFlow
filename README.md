@@ -7,6 +7,10 @@ and a containerised stack that comes up with one command.
 **Live: [taskflow.abduboriy.me](https://taskflow.abduboriy.me)** ·
 **API docs: [api.taskflow.abduboriy.me/api](https://api.taskflow.abduboriy.me/api)**
 
+Try it without signing up — `demo@taskflow.app` / `demo1234`. The demo account
+has three boards with a mix of overdue, due-today and completed work, so the
+date colouring and filtering have something to act on.
+
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
 ![NestJS](https://img.shields.io/badge/NestJS-E0234E?logo=nestjs&logoColor=white)
