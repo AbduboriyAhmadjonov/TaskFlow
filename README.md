@@ -138,6 +138,69 @@ tested through the real guard and database rather than only against mocks.
 CI runs lint, unit tests and e2e for the backend, and lint plus a production
 build for the frontend, on every push and pull request.
 
+## Deployment
+
+Runs on a VPS behind nginx, with Let's Encrypt terminating TLS. The frontend and
+the API sit on separate subdomains, which lets the API keep its route layout
+unchanged while the site stays on a single hostname.
+
+```
+                       ┌──────────────────────────────┐
+  browser ──── 443 ──▶ │ nginx  (TLS, reverse proxy)  │
+                       └────┬────────────────────┬────┘
+         taskflow.abduboriy.me      api.taskflow.abduboriy.me
+                            │                    │
+                    127.0.0.1:3001       127.0.0.1:8001
+                            │                    │
+                  ┌─────────▼──────┐   ┌─────────▼──────┐
+                  │ frontend nginx │   │ backend (Nest) │
+                  └────────────────┘   └────────┬───────┘
+                                                │  private network
+                                       ┌────────▼───────┐
+                                       │    MongoDB     │
+                                       └────────────────┘
+```
+
+Only nginx is exposed. Both application containers bind to loopback, and MongoDB
+publishes no port at all — it is reachable only by the backend, over the compose
+network, with authentication enabled.
+
+**Pipeline.** On a green push to `main`, CI builds both images, publishes them to
+GitHub Container Registry, then connects to the server, pulls and restarts. The
+deploy job runs only after lint, unit tests and e2e all pass, so a broken commit
+cannot reach the live site. Afterwards it polls `/health` until the API reports
+the database is up and the frontend returns 200, and fails the run if it doesn't.
+
+Images are built in CI rather than on the server: the box has limited memory, and
+pulling a finished image turns a multi-minute deploy into a few seconds.
+
+Manual deploy, if ever needed:
+
+```bash
+cd ~/taskflow && git pull
+docker compose --env-file .env.prod -f docker-compose.prod.yml pull
+docker compose --env-file .env.prod -f docker-compose.prod.yml up -d
+```
+
+**Backups.** `scripts/backup-mongo.sh` dumps the database out of the running
+container to a dated gzip archive and prunes anything older than seven days. It
+runs nightly from cron. Restore with:
+
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T mongodb \
+  mongorestore --username "$MONGO_USER" --password "$MONGO_PASSWORD" \
+  --authenticationDatabase admin --archive --gzip --drop < backup.archive.gz
+```
+
+Those archives live on the same disk as the database, so they cover mistakes and
+accidental deletion, not loss of the machine.
+
+**Demo data.** `scripts/seed-demo.py` rebuilds the public demo account from
+scratch. It is idempotent — it clears only that account's boards and recreates a
+fixed set with a realistic spread of due dates — so the demo can be restored in
+under a minute after anyone changes it. It also doubles as a smoke test against a
+running deployment.
+
 ## Project Structure
 
 ```
@@ -151,6 +214,10 @@ TaskFlow/
 │   │   ├── common/               # Logging interceptor, Mongo exception filter
 │   │   └── health/               # Terminus health check
 │   └── test/                     # End-to-end suite
+├── scripts/
+│   ├── backup-mongo.sh           # Nightly dump, 7-day retention
+│   └── seed-demo.py              # Rebuild the public demo account
+├── docker-compose.prod.yml       # Production stack (pulls published images)
 ├── frontend/                     # React SPA
 │   └── src/
 │       ├── api/                  # Axios client + refresh interceptor
