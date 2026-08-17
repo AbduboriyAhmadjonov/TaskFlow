@@ -4,6 +4,9 @@ A full-stack Kanban task manager built with React and NestJS. Multiple boards
 per account, drag-and-drop across columns, JWT auth with silent token refresh,
 and a containerised stack that comes up with one command.
 
+**Live: [taskflow.abduboriy.me](https://taskflow.abduboriy.me)** ·
+**API docs: [api.taskflow.abduboriy.me/api](https://api.taskflow.abduboriy.me/api)**
+
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
 ![NestJS](https://img.shields.io/badge/NestJS-E0234E?logo=nestjs&logoColor=white)
